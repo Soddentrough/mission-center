@@ -210,7 +210,9 @@ mod imp {
         ) -> bool {
             let this = this.imp();
 
-            if let Some(index) = index {
+            if gpu.is_npu.unwrap_or(false) {
+                this.gpu_id.set_text(&format!("NPU {}", index.unwrap_or(0)));
+            } else if let Some(index) = index {
                 this.gpu_id.set_text(&format!("GPU {}", index));
             } else {
                 this.gpu_id.set_text("GPU");
@@ -322,7 +324,10 @@ mod imp {
         ) -> bool {
             let this = this.imp();
 
-            if let Some(index) = index {
+            if gpu.is_npu.unwrap_or(false) {
+                this.gpu_id
+                    .set_text(&i18n_f("NPU {}", &[&format!("{}", index.unwrap_or(0))]));
+            } else if let Some(index) = index {
                 this.gpu_id
                     .set_text(&i18n_f("GPU {}", &[&format!("{}", index)]));
             } else {

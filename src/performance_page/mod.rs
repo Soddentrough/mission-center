@@ -95,6 +95,8 @@ mod imp {
     const FAN_BASE_COLOR: [u8; 3] = [0x81, 0x3d, 0x9c];
     // GNOME color palette: Red 1
     const GPU_BASE_COLOR: [u8; 3] = [0xf6, 0x61, 0x51];
+    // Custom: Teal
+    const NPU_BASE_COLOR: [u8; 3] = [0x12, 0x9e, 0xaf];
     // GNOME color palette: Green 2
     const BATTERY_BASE_COLOR: [u8; 3] = [0x57, 0xe3, 0x89];
 
@@ -1505,7 +1507,9 @@ mod imp {
 
             let page = GpuPage::new(gpu.device_name.as_ref().unwrap_or(&i18n("Unknown")));
 
-            if let Some(index) = index {
+            if gpu.is_npu.unwrap_or(false) {
+                summary.set_heading(i18n_f("NPU {}", &[&format!("{}", index.unwrap_or(0))]));
+            } else if let Some(index) = index {
                 summary.set_heading(i18n_f("GPU {}", &[&format!("{}", index)]));
             } else {
                 summary.set_heading(i18n_f("GPU", &[]));
@@ -1526,17 +1530,23 @@ mod imp {
             }
             summary.set_info2(info2.as_str());
 
+            let base_color = if gpu.is_npu.unwrap_or(false) {
+                NPU_BASE_COLOR
+            } else {
+                GPU_BASE_COLOR
+            };
+
             summary.set_base_color(gdk::RGBA::new(
-                GPU_BASE_COLOR[0] as f32 / 255.,
-                GPU_BASE_COLOR[1] as f32 / 255.,
-                GPU_BASE_COLOR[2] as f32 / 255.,
+                base_color[0] as f32 / 255.,
+                base_color[1] as f32 / 255.,
+                base_color[2] as f32 / 255.,
                 1.,
             ));
 
             page.set_base_color(gdk::RGBA::new(
-                GPU_BASE_COLOR[0] as f32 / 255.,
-                GPU_BASE_COLOR[1] as f32 / 255.,
-                GPU_BASE_COLOR[2] as f32 / 255.,
+                base_color[0] as f32 / 255.,
+                base_color[1] as f32 / 255.,
+                base_color[2] as f32 / 255.,
                 1.,
             ));
             page.set_static_information(index, gpu);
@@ -2428,11 +2438,24 @@ mod imp {
                         let mut gpus = readings.gpus.iter().collect::<Vec<_>>();
                         gpus.sort_by(|(lhs, _), (rhs, _)| lhs.cmp(&rhs));
 
-                        let hide_index = gpus.len() == 1;
+                        let num_gpus = gpus.iter().filter(|(_, gpu)| !gpu.is_npu.unwrap_or(false)).count();
+                        let hide_gpu_index = num_gpus == 1;
+
+                        let mut gpu_count = 0;
+                        let mut npu_count = 0;
 
                         let mut new_devices = Vec::new();
-                        for (index, (id, gpu)) in gpus.drain(..).enumerate() {
-                            let index = if hide_index { None } else { Some(index) };
+                        for (id, gpu) in gpus.drain(..) {
+                            let is_npu = gpu.is_npu.unwrap_or(false);
+                            let index = if is_npu {
+                                let idx = npu_count;
+                                npu_count += 1;
+                                Some(idx)
+                            } else {
+                                let idx = gpu_count;
+                                gpu_count += 1;
+                                if hide_gpu_index { None } else { Some(idx) }
+                            };
 
                             if let Some((summary, page)) = pages.get(&Self::gpu_page_name(&gpu.id))
                             {
@@ -2454,7 +2477,9 @@ mod imp {
 
                                 let graph_widget = summary.graph_widget();
 
-                                if let Some(index) = index {
+                                if is_npu {
+                                    summary.set_heading(i18n_f("NPU {}", &[&format!("{}", index.unwrap_or(0))]));
+                                } else if let Some(index) = index {
                                     summary.set_heading(i18n_f("GPU {}", &[&format!("{}", index)]));
                                 } else {
                                     summary.set_heading(i18n("GPU"));
